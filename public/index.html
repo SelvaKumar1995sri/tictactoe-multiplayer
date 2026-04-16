@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tic Tac Toe — Multiplayer</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #1a1a2e;
+      --surface: #16213e;
+      --border: #0f3460;
+      --x-color: #e94560;
+      --o-color: #0f9b8e;
+      --accent: #a8d8ea;
+      --text: #e0e0e0;
+      --muted: #8899aa;
+    }
+
+    body {
+      min-height: 100vh;
+      background: var(--bg);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+
+    /* ── Screens ── */
+    .screen { display: none; flex-direction: column; align-items: center; gap: 1.2rem; width: 100%; max-width: 420px; }
+    .screen.active { display: flex; }
+
+    /* ── Title ── */
+    .title {
+      font-size: 2.2rem;
+      font-weight: 800;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      background: linear-gradient(135deg, var(--x-color), var(--accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 0.5rem;
+    }
+    .subtitle { color: var(--muted); font-size: 0.95rem; letter-spacing: 1px; }
+
+    /* ── Card ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.8rem 2rem;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+    .card-title {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+    }
+
+    /* ── Buttons ── */
+    .btn {
+      padding: 0.75rem 1.5rem;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.15s;
+      letter-spacing: 0.5px;
+    }
+    .btn:hover { opacity: 0.88; transform: translateY(-1px); }
+    .btn:active { transform: translateY(0); }
+    .btn-primary { background: var(--x-color); color: #fff; }
+    .btn-secondary { background: var(--o-color); color: #fff; }
+    .btn-ghost {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      font-size: 0.9rem;
+      padding: 0.55rem 1.2rem;
+    }
+    .btn-ghost:hover { color: var(--text); border-color: var(--muted); }
+    .btn-full { width: 100%; }
+
+    /* ── Input ── */
+    .input {
+      width: 100%;
+      padding: 0.75rem 1rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-size: 1.3rem;
+      font-weight: 700;
+      letter-spacing: 6px;
+      text-align: center;
+      text-transform: uppercase;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .input:focus { border-color: var(--accent); }
+    .input::placeholder { color: var(--border); letter-spacing: 2px; font-weight: 400; }
+
+    .error-msg {
+      color: var(--x-color);
+      font-size: 0.88rem;
+      text-align: center;
+      min-height: 1.2rem;
+    }
+
+    /* ── Room Code display ── */
+    .room-code-box {
+      background: var(--bg);
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      padding: 1.2rem;
+      text-align: center;
+    }
+    .room-code-label { font-size: 0.8rem; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 0.4rem; }
+    .room-code-value {
+      font-size: 2.4rem;
+      font-weight: 900;
+      letter-spacing: 10px;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .copy-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      padding: 0.5rem 1.2rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.88rem;
+      cursor: pointer;
+      transition: all 0.15s;
+      margin: 0 auto;
+    }
+    .copy-btn:hover { color: var(--text); border-color: var(--accent); }
+    .copy-btn.copied { color: var(--o-color); border-color: var(--o-color); }
+
+    .waiting-indicator {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+    .dot-pulse {
+      width: 8px; height: 8px;
+      background: var(--accent);
+      border-radius: 50%;
+      animation: pulse 1.4s ease-in-out infinite;
+    }
+    .dot-pulse:nth-child(2) { animation-delay: 0.2s; }
+    .dot-pulse:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes pulse {
+      0%, 80%, 100% { transform: scale(0.6); opacity: 0.5; }
+      40% { transform: scale(1); opacity: 1; }
+    }
+    .dot-row { display: flex; gap: 5px; }
+
+    .info-box {
+      background: rgba(168,216,234,0.07);
+      border: 1px solid rgba(168,216,234,0.2);
+      border-radius: 10px;
+      padding: 0.9rem 1rem;
+      font-size: 0.87rem;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+    .info-box strong { color: var(--accent); }
+
+    /* ── Game Screen ── */
+    #game-screen { gap: 0.8rem; }
+
+    .player-badges {
+      display: flex;
+      gap: 2rem;
+      align-items: center;
+    }
+    .badge {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.95rem;
+      font-weight: 600;
+      padding: 0.4rem 0.9rem;
+      border-radius: 8px;
+      border: 2px solid transparent;
+      transition: border-color 0.2s;
+    }
+    .badge.x { color: var(--x-color); }
+    .badge.o { color: var(--o-color); }
+    .badge.active-turn.x { border-color: var(--x-color); background: rgba(233,69,96,0.1); }
+    .badge.active-turn.o { border-color: var(--o-color); background: rgba(15,155,142,0.1); }
+    .badge .sym { font-size: 1.3rem; font-weight: 900; }
+    .badge .label { font-size: 0.75rem; color: var(--muted); }
+    .badge-inner { display: flex; flex-direction: column; }
+
+    #game-status {
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: var(--accent);
+      min-height: 1.4rem;
+      text-align: center;
+      letter-spacing: 0.5px;
+    }
+
+    /* ── Board ── */
+    #board {
+      display: grid;
+      grid-template-columns: repeat(3, 110px);
+      grid-template-rows: repeat(3, 110px);
+      gap: 8px;
+    }
+
+    .cell {
+      width: 110px; height: 110px;
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 3rem;
+      font-weight: 900;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+      user-select: none;
+    }
+    .cell:hover:not(.taken):not(.disabled) {
+      background: var(--border);
+      transform: scale(1.05);
+    }
+    .cell.x { color: var(--x-color); }
+    .cell.o { color: var(--o-color); }
+    .cell.win {
+      background: var(--border);
+      box-shadow: 0 0 18px 4px rgba(168,216,234,0.35);
+    }
+    .cell.taken, .cell.disabled { cursor: default; }
+
+    /* ── Score strip ── */
+    .score-strip {
+      display: flex;
+      gap: 2.5rem;
+    }
+    .score-item { text-align: center; }
+    .score-item .val {
+      display: block;
+      font-size: 1.7rem;
+      font-weight: 900;
+    }
+    .score-item .lbl { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+    .score-item.xs .val { color: var(--x-color); }
+    .score-item.os .val { color: var(--o-color); }
+    .score-item.ds .val { color: var(--accent); }
+
+    /* ── Game actions ── */
+    .game-actions { display: flex; gap: 0.8rem; flex-wrap: wrap; justify-content: center; }
+
+    /* ── Divider ── */
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+    .divider::before, .divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed;
+      bottom: 2rem;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.7rem 1.4rem;
+      font-size: 0.92rem;
+      color: var(--text);
+      transition: transform 0.3s ease;
+      pointer-events: none;
+      z-index: 999;
+      white-space: nowrap;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 400px) {
+      #board { grid-template-columns: repeat(3,90px); grid-template-rows: repeat(3,90px); }
+      .cell { width:90px; height:90px; font-size:2.4rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══ HOME SCREEN ══ -->
+<div id="home-screen" class="screen active">
+  <div class="title">Tic Tac Toe</div>
+  <div class="subtitle">Multiplayer · Real-time</div>
+
+  <div class="card">
+    <div class="card-title">Host a game</div>
+    <p style="font-size:.9rem;color:var(--muted)">Create a room and share the code with a friend.</p>
+    <button class="btn btn-primary btn-full" onclick="createRoom()">Create Room</button>
+  </div>
+
+  <div class="divider">or</div>
+
+  <div class="card">
+    <div class="card-title">Join a game</div>
+    <input id="join-input" class="input" maxlength="6" placeholder="ROOM CODE" autocomplete="off" spellcheck="false"
+      oninput="this.value=this.value.toUpperCase()" onkeydown="if(event.key==='Enter')joinRoom()">
+    <div id="join-error" class="error-msg"></div>
+    <button class="btn btn-secondary btn-full" onclick="joinRoom()">Join Room</button>
+  </div>
+</div>
+
+<!-- ══ WAITING SCREEN ══ -->
+<div id="wait-screen" class="screen">
+  <div class="title" style="font-size:1.6rem">Room Created!</div>
+
+  <div class="card">
+    <div class="room-code-box">
+      <div class="room-code-label">Your Room Code</div>
+      <div class="room-code-value" id="display-code">------</div>
+    </div>
+    <button class="copy-btn" id="copy-btn" onclick="copyCode()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      Copy Code
+    </button>
+    <div class="waiting-indicator" style="justify-content:center">
+      <div class="dot-row">
+        <div class="dot-pulse"></div>
+        <div class="dot-pulse"></div>
+        <div class="dot-pulse"></div>
+      </div>
+      <span>Waiting for opponent to join…</span>
+    </div>
+  </div>
+
+  <div class="info-box">
+    <strong>How to share:</strong><br>
+    Send the 6-letter code above to your friend.<br>
+    They open this page, enter the code, and click <strong>Join Room</strong>.<br>
+    The game starts automatically when they connect.
+  </div>
+
+  <button class="btn btn-ghost" onclick="leaveRoom()">Cancel &amp; Go Back</button>
+</div>
+
+<!-- ══ GAME SCREEN ══ -->
+<div id="game-screen" class="screen">
+  <div class="player-badges">
+    <div class="badge x" id="badge-x">
+      <span class="sym">X</span>
+      <div class="badge-inner">
+        <span id="badge-x-label">Player X</span>
+        <span class="label">X</span>
+      </div>
+    </div>
+    <div style="color:var(--muted);font-size:.8rem">VS</div>
+    <div class="badge o" id="badge-o">
+      <div class="badge-inner">
+        <span id="badge-o-label">Player O</span>
+        <span class="label">O</span>
+      </div>
+      <span class="sym">O</span>
+    </div>
+  </div>
+
+  <div id="game-status">Connecting…</div>
+
+  <div id="board">
+    <div class="cell" data-index="0"></div>
+    <div class="cell" data-index="1"></div>
+    <div class="cell" data-index="2"></div>
+    <div class="cell" data-index="3"></div>
+    <div class="cell" data-index="4"></div>
+    <div class="cell" data-index="5"></div>
+    <div class="cell" data-index="6"></div>
+    <div class="cell" data-index="7"></div>
+    <div class="cell" data-index="8"></div>
+  </div>
+
+  <div class="score-strip">
+    <div class="score-item xs"><span class="val" id="score-x">0</span><span class="lbl">X Wins</span></div>
+    <div class="score-item ds"><span class="val" id="score-d">0</span><span class="lbl">Draws</span></div>
+    <div class="score-item os"><span class="val" id="score-o">0</span><span class="lbl">O Wins</span></div>
+  </div>
+
+  <div class="game-actions">
+    <button id="play-again-btn" class="btn btn-primary" style="display:none" onclick="playAgain()">Play Again</button>
+    <button class="btn btn-ghost" onclick="leaveRoom()">Leave Room</button>
+  </div>
+</div>
+
+<!-- ══ Toast ══ -->
+<div id="toast"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+  const socket = io();
+  let mySymbol = null;
+  let myRoomCode = null;
+  let gameOver = false;
+  let myTurn = false;
+
+  // ── Screens ──
+  function show(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+  }
+
+  // ── Toast ──
+  function toast(msg, duration = 2500) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), duration);
+  }
+
+  // ── Home actions ──
+  function createRoom() {
+    socket.emit('create-room');
+  }
+
+  function joinRoom() {
+    const code = document.getElementById('join-input').value.trim().toUpperCase();
+    document.getElementById('join-error').textContent = '';
+    if (code.length < 4) {
+      document.getElementById('join-error').textContent = 'Please enter the room code.';
+      return;
+    }
+    socket.emit('join-room', code);
+  }
+
+  function leaveRoom() {
+    socket.emit('leave-room');
+    mySymbol = null;
+    myRoomCode = null;
+    gameOver = false;
+    myTurn = false;
+    document.getElementById('join-input').value = '';
+    document.getElementById('join-error').textContent = '';
+    document.getElementById('play-again-btn').style.display = 'none';
+    show('home-screen');
+  }
+
+  function copyCode() {
+    if (!myRoomCode) return;
+    navigator.clipboard.writeText(myRoomCode).then(() => {
+      const btn = document.getElementById('copy-btn');
+      btn.classList.add('copied');
+      btn.textContent = 'Copied!';
+      setTimeout(() => {
+        btn.classList.remove('copied');
+        btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy Code`;
+      }, 2000);
+    }).catch(() => {
+      toast('Code: ' + myRoomCode);
+    });
+  }
+
+  // ── Board helpers ──
+  function renderBoard(board) {
+    document.querySelectorAll('.cell').forEach((cell, i) => {
+      cell.textContent = board[i] || '';
+      cell.className = 'cell';
+      if (board[i]) cell.classList.add(board[i].toLowerCase(), 'taken');
+      if (!myTurn || board[i] || gameOver) cell.classList.add('disabled');
+    });
+  }
+
+  function updateTurnBadges(currentTurn) {
+    const bx = document.getElementById('badge-x');
+    const bo = document.getElementById('badge-o');
+    bx.classList.remove('active-turn');
+    bo.classList.remove('active-turn');
+    if (currentTurn === 'X') bx.classList.add('active-turn');
+    else bo.classList.add('active-turn');
+  }
+
+  function updateScores(scores) {
+    document.getElementById('score-x').textContent = scores.X;
+    document.getElementById('score-o').textContent = scores.O;
+    document.getElementById('score-d').textContent = scores.draw;
+  }
+
+  function highlightWin(line) {
+    line.forEach(i => {
+      document.querySelectorAll('.cell')[i].classList.add('win');
+    });
+  }
+
+  function setCellsInteractive(enabled) {
+    document.querySelectorAll('.cell').forEach(c => {
+      if (enabled) c.classList.remove('disabled');
+      else c.classList.add('disabled');
+    });
+  }
+
+  function playAgain() {
+    document.getElementById('play-again-btn').style.display = 'none';
+    document.getElementById('game-status').textContent = 'Waiting for opponent…';
+    socket.emit('play-again');
+  }
+
+  // ── Cell click ──
+  document.querySelectorAll('.cell').forEach(cell => {
+    cell.addEventListener('click', () => {
+      if (!myTurn || gameOver || cell.classList.contains('taken')) return;
+      socket.emit('make-move', parseInt(cell.dataset.index));
+    });
+  });
+
+  // ── Socket events ──
+  socket.on('room-created', ({ roomCode, symbol }) => {
+    mySymbol = symbol;
+    myRoomCode = roomCode;
+    document.getElementById('display-code').textContent = roomCode;
+    show('wait-screen');
+  });
+
+  socket.on('join-error', (msg) => {
+    document.getElementById('join-error').textContent = msg;
+  });
+
+  socket.on('your-symbol', (sym) => {
+    mySymbol = sym;
+    const xLabel = mySymbol === 'X' ? 'You (X)' : 'Opponent (X)';
+    const oLabel = mySymbol === 'O' ? 'You (O)' : 'Opponent (O)';
+    document.getElementById('badge-x-label').textContent = xLabel;
+    document.getElementById('badge-o-label').textContent = oLabel;
+  });
+
+  socket.on('game-start', ({ board, current, scores }) => {
+    gameOver = false;
+    myTurn = (current === mySymbol);
+    document.getElementById('game-status').textContent = myTurn ? 'Your turn!' : "Opponent's turn…";
+    document.getElementById('play-again-btn').style.display = 'none';
+    updateTurnBadges(current);
+    updateScores(scores);
+    renderBoard(board);
+    show('game-screen');
+  });
+
+  socket.on('move-made', ({ index, symbol, board, current, result, scores }) => {
+    myTurn = (current === mySymbol);
+    renderBoard(board);
+    updateTurnBadges(current);
+    updateScores(scores);
+
+    if (result) {
+      gameOver = true;
+      setCellsInteractive(false);
+      document.getElementById('play-again-btn').style.display = 'inline-block';
+
+      if (result.winner === 'draw') {
+        document.getElementById('game-status').textContent = "It's a draw!";
+      } else {
+        highlightWin(result.line);
+        const iWon = result.winner === mySymbol;
+        document.getElementById('game-status').textContent = iWon ? 'You win!' : 'Opponent wins!';
+      }
+    } else {
+      document.getElementById('game-status').textContent = myTurn ? 'Your turn!' : "Opponent's turn…";
+    }
+  });
+
+  socket.on('game-reset', ({ board, current, scores }) => {
+    gameOver = false;
+    myTurn = (current === mySymbol);
+    document.getElementById('game-status').textContent = myTurn ? 'Your turn!' : "Opponent's turn…";
+    document.getElementById('play-again-btn').style.display = 'none';
+    updateTurnBadges(current);
+    updateScores(scores);
+    renderBoard(board);
+  });
+
+  socket.on('waiting-rematch', () => {
+    document.getElementById('game-status').textContent = 'Waiting for opponent…';
+  });
+
+  socket.on('opponent-wants-rematch', () => {
+    toast('Opponent wants to play again!');
+    document.getElementById('play-again-btn').style.display = 'inline-block';
+    document.getElementById('game-status').textContent = 'Opponent wants a rematch!';
+  });
+
+  socket.on('opponent-disconnected', () => {
+    gameOver = true;
+    setCellsInteractive(false);
+    document.getElementById('game-status').textContent = 'Opponent disconnected.';
+    document.getElementById('play-again-btn').style.display = 'none';
+    toast('Your opponent left the game.', 4000);
+  });
+
+  socket.on('connect_error', () => {
+    toast('Connection lost. Retrying…', 3000);
+  });
+</script>
+</body>
+</html>
